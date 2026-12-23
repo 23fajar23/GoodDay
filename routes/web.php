@@ -13,6 +13,8 @@ use App\Http\Controllers\LayananController;
 use App\Http\Controllers\NotifController;
 use App\Http\Controllers\PacketController;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 
 /*
@@ -206,3 +208,42 @@ Route::get('/send_verifikasi', [autonotifAdminController::class, 'store']);
 //---------------------------//
 //-----End Admin Route-----//
 //---------------------------//
+
+
+// Mini-lab endpoints (training practice)
+Route::get('/health', function () {
+    try {
+        DB::connection()->getPdo();
+        DB::select('SELECT 1');
+        return response()->json([
+            'status' => 'ok',
+            'db' => 'connected',
+        ], 200);
+    } catch (\Throwable $e) {
+        return response()->json([
+            'status' => 'error',
+            'db' => 'disconnected',
+            'message' => $e->getMessage(),
+        ], 500);
+    }
+});
+
+Route::get('/items', function () {
+    $items = DB::table('items')->orderBy('id', 'desc')->get();
+    return response()->json(['data' => $items], 200);
+});
+
+Route::post('/items', function (Request $request) {
+    $name = $request->input('name');
+    $description = $request->input('description');
+    if (!is_string($name) || trim($name) === '') {
+        return response()->json(['error' => 'name is required'], 422);
+    }
+    $id = DB::table('items')->insertGetId([
+        'name' => trim($name),
+        'description' => is_string($description) ? $description : null,
+        'created_at' => now(),
+    ]);
+    $item = DB::table('items')->where('id', $id)->first();
+    return response()->json(['data' => $item], 201);
+});

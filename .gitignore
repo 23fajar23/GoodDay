@@ -13,3 +13,9 @@ npm-debug.log
 yarn-error.log
 /.idea
 /.vscode
+
+.env.db
+.env.mysql
+mutasi.sql
+backup-*.sql
+k8s/secret.yaml
