@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-BASE_URL="${1:-http://10.101.110.252}"
+BASE_URL="${1:-http://localhost}"
 HEALTH_URL="${BASE_URL%/}/health"
 status=0
 
