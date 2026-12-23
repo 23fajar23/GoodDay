@@ -1,0 +1,11 @@
+# Cluster lokal satu node. Aplikasi bisa dibuka di http://localhost:8080
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: goodday
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - containerPort: 30080   # sama dengan nodePort di service.yaml
+        hostPort: 8080
+        listenAddress: "127.0.0.1"
+        protocol: TCP

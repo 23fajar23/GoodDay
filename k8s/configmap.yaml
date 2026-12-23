@@ -1,0 +1,21 @@
+# Konfigurasi yang tidak rahasia. Password dan APP_KEY ada di secret.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: goodday-config
+data:
+  APP_NAME: "GoodDay"
+  APP_ENV: "production"
+  APP_DEBUG: "false"
+  APP_URL: "http://localhost:8080"
+  LOG_CHANNEL: "stderr"        # log bisa dibaca lewat kubectl logs
+  LOG_LEVEL: "info"
+  DB_CONNECTION: "mysql"
+  DB_HOST: "mysql"             # nama Service di mysql.yaml
+  DB_PORT: "3306"
+  DB_DATABASE: "mutasi"
+  DB_USERNAME: "goodday_user"
+  CACHE_DRIVER: "file"
+  QUEUE_CONNECTION: "sync"
+  SESSION_DRIVER: "cookie"     # session tidak bergantung pada satu pod
+  SESSION_LIFETIME: "120"

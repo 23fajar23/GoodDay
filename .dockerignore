@@ -17,3 +17,5 @@ Dockerfile
 .dockerignore
 *.md
 *.sql
+
+k8s/

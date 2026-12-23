@@ -1,0 +1,52 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: goodday-app
+  labels:
+    app: goodday-app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: goodday-app
+  template:
+    metadata:
+      labels:
+        app: goodday-app
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: app
+          image: goodday-app:local
+          imagePullPolicy: Never     # pakai image dari "kind load", bukan dari registry
+          ports:
+            - name: http
+              containerPort: 80
+          envFrom:
+            - configMapRef:
+                name: goodday-config
+          env:
+            - name: APP_KEY
+              valueFrom:
+                secretKeyRef: { name: goodday-secret, key: APP_KEY }
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: goodday-secret, key: DB_PASSWORD }
+          startupProbe:              # beri waktu sampai 10 menit untuk inisialisasi MySQL
+            httpGet: { path: /health, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 60
+          readinessProbe:            # gagal: pod berhenti menerima trafik
+            httpGet: { path: /health, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:             # gagal 6x: container di-restart
+            httpGet: { path: /health, port: http }
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 6
+          resources:
+            requests: { cpu: 10m, memory: 96Mi }
+            limits: { memory: 384Mi }
