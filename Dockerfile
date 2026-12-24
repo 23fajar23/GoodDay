@@ -1,5 +1,7 @@
-# Stage 1: Build frontend
-FROM node:18 AS frontend
+# ==========================================
+# STAGE 1: FRONTEND BUILD
+# ==========================================
+FROM node:18-alpine AS frontend
 
 WORKDIR /app
 
@@ -10,74 +12,77 @@ COPY . .
 RUN npm run production
 
 
-# Stage 2: Laravel PHP application
-FROM php:8.0.28-apache
+# ==========================================
+# STAGE 2: LARAVEL PHP-FPM
+# ==========================================
+FROM php:8.0.28-fpm-alpine AS app
 
-RUN sed -i \
-    -e 's|^# deb http://snapshot.debian.org/archive/debian/20230522T000000Z bullseye main|deb [check-valid-until=no] http://snapshot.debian.org/archive/debian/20230522T000000Z bullseye main|' \
-    -e 's|^deb http://deb.debian.org/debian bullseye main|# deb http://deb.debian.org/debian bullseye main|' \
-    -e 's|^# deb http://snapshot.debian.org/archive/debian-security/20230522T000000Z bullseye-security main|deb [check-valid-until=no] http://snapshot.debian.org/archive/debian-security/20230522T000000Z bullseye-security main|' \
-    -e 's|^deb http://deb.debian.org/debian-security bullseye-security main|# deb http://deb.debian.org/debian-security bullseye-security main|' \
-    -e 's|^# deb http://snapshot.debian.org/archive/debian/20230522T000000Z bullseye-updates main|deb [check-valid-until=no] http://snapshot.debian.org/archive/debian/20230522T000000Z bullseye-updates main|' \
-    -e 's|^deb http://deb.debian.org/debian bullseye-updates main|# deb http://deb.debian.org/debian bullseye-updates main|' \
-    /etc/apt/sources.list \
-    && apt-get update \
-    && apt-get install -y --no-install-recommends \
-        unzip \
-        libpng-dev \
-        libjpeg62-turbo-dev \
-        libfreetype6-dev \
-        libzip-dev \
-        libonig-dev \
-        libicu-dev \
-        libcurl4-openssl-dev \
-        libxml2-dev \
+WORKDIR /var/www/html
+
+RUN apk add --no-cache \
+    icu-libs \
+    libzip \
+    freetype \
+    libjpeg-turbo \
+    libpng \
+    libxml2 \
+    curl \
+    oniguruma \
+    && apk add --no-cache --virtual .build-deps \
+    $PHPIZE_DEPS \
+    icu-dev \
+    libzip-dev \
+    freetype-dev \
+    libjpeg-turbo-dev \
+    libpng-dev \
+    libxml2-dev \
+    curl-dev \
+    oniguruma-dev \
     && docker-php-ext-configure gd \
         --with-freetype \
         --with-jpeg \
     && docker-php-ext-install -j"$(nproc)" \
-        gd \
-        pdo_mysql \
-        mbstring \
         bcmath \
-        zip \
+        exif \
+        gd \
         intl \
-        curl \
-        xml \
+        mbstring \
         opcache \
-    && a2enmod rewrite \
-    && rm -rf /var/lib/apt/lists/*
+        pcntl \
+        pdo_mysql \
+        xml \
+        zip \
+        curl \
+    && apk del .build-deps
 
-# Install Composer
-COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
-
-WORKDIR /var/www/html
+# Composer 2.2 for PHP 8.0 compatibility
+COPY --from=composer:2.2 /usr/bin/composer /usr/bin/composer
 
 # Install Laravel dependencies
 COPY composer.json composer.lock ./
+
+ENV COMPOSER_ALLOW_SUPERUSER=1
 
 RUN composer install \
     --no-dev \
     --no-interaction \
     --prefer-dist \
-    --optimize-autoloader \
+    --no-progress \
     --no-scripts
 
-# Copy application source
+# Copy Laravel source
 COPY . .
 
 # Copy compiled frontend assets
 COPY --from=frontend /app/public ./public
 
-# Configure Apache document root
-RUN sed -ri \
-    's!DocumentRoot /var/www/html!DocumentRoot /var/www/html/public!g' \
-    /etc/apache2/sites-available/000-default.conf \
-    && printf '<Directory /var/www/html/public>\nAllowOverride All\nRequire all granted\n</Directory>\n' \
-    > /etc/apache2/conf-available/laravel.conf \
-    && a2enconf laravel
+# Generate optimized autoload and Laravel package discovery
+RUN composer dump-autoload \
+    --no-dev \
+    --optimize \
+    --no-interaction
 
-# Set Laravel permissions
+# Laravel permissions
 RUN mkdir -p \
     storage/framework/cache/data \
     storage/framework/sessions \
@@ -87,6 +92,19 @@ RUN mkdir -p \
     && chown -R www-data:www-data storage bootstrap/cache \
     && chmod -R 775 storage bootstrap/cache
 
-EXPOSE 80
+EXPOSE 9000
 
-CMD ["apache2-foreground"]
+CMD ["php-fpm"]
+
+
+# ==========================================
+# STAGE 3: NGINX
+# ==========================================
+FROM nginx:alpine AS nginx
+
+COPY nginx/default.conf /etc/nginx/conf.d/default.conf
+
+# Copy compiled Laravel public assets
+COPY --from=frontend /app/public /var/www/html/public
+
+EXPOSE 80
