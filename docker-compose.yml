@@ -16,28 +16,6 @@ services:
     networks:
       - goodday-network
 
-  # Database lama - MariaDB
-  db:
-    image: mariadb:10.11
-    container_name: goodday-db
-    restart: unless-stopped
-    env_file:
-      - .env.db
-    environment:
-      MARIADB_DATABASE: mutasi
-      MARIADB_USER: goodday_user
-      MARIADB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD belum diisi}
-    volumes:
-      - db_data:/var/lib/mysql
-    healthcheck:
-      test: ["CMD-SHELL", "mariadb-admin ping -h 127.0.0.1 -uroot -p\"$${MARIADB_ROOT_PASSWORD}\" --silent"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-      start_period: 30s
-    networks:
-      - goodday-network
-
   # Database baru - MySQL 8.0
   mysql:
     image: mysql:8.0
@@ -85,7 +63,5 @@ networks:
     driver: bridge
 
 volumes:
-  db_data:
-    name: goodday_mariadb_data
   mysql_data:
     name: goodday_mysql_data
