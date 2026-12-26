@@ -1,35 +1,159 @@
-# GoodDay Mini-Lab
+# GoodDay --- E-Statement
 
-Mini-lab untuk Training Practice Evaluation (Divisi CTO). Repo ini berisi web service Laravel dengan database MySQL yang bisa dijalankan lewat Docker Compose atau Kubernetes lokal (Kind).
+Aplikasi web berbasis Laravel dan MySQL untuk pengelolaan data
+transaksi, integrasi perbankan, dan notifikasi transaksi.
 
-## Arsitektur
+## Gambaran Project
 
-```mermaid
-flowchart LR
-    client[Browser atau curl]
-    subgraph compose[Docker Compose, port 80]
-        app1[app: Laravel dan Apache] --> db1[(mysql: MySQL 8.0)]
-    end
-    subgraph kind[Kubernetes Kind, port 8080]
-        svc[Service NodePort] --> app2[Pod goodday-app] --> db2[(Pod mysql dan PVC)]
-    end
-    client --> app1
-    client --> svc
+GoodDay dikembangkan sebagai aplikasi E-Statement dengan beberapa alur
+utama: pengelolaan data bank, pengambilan data transaksi dari Internet
+Banking, penyimpanan transaksi, serta pengiriman notifikasi melalui
+integrasi API dan SMS Gateway.
+
+Project ini menggunakan satu codebase aplikasi dan dapat dijalankan
+melalui dua pendekatan deployment: Docker Compose atau Kubernetes
+(Kind). Kedua mode merupakan alternatif dan tidak dijalankan bersamaan
+pada host/port yang sama.
+
+## Fitur dan Web Flow
+
+### 1. Pengelolaan Bank
+
+Aplikasi menyediakan operasi dasar pengelolaan data bank:
+
+-   **Create** --- menambahkan data atau konfigurasi bank.
+-   **Update** --- memperbarui data bank.
+-   **Read** --- melihat data yang tersimpan.
+-   **Delete** --- menghapus data setelah konfirmasi.
+
+### 2. Integrasi Internet Banking
+
+Alur pengambilan data transaksi melalui sistem Internet Banking:
+
+1.  Pengguna memasukkan atau memperbarui data yang diperlukan.
+2.  Aplikasi menjalankan proses web scraping ke Internet Banking.
+3.  Sistem melakukan login ke Internet Banking. (Tahap ini sedang non-available).
+4.  Sistem memeriksa hasil login.
+5.  Jika berhasil, data transaksi disimpan ke database.
+
+Keberhasilan proses bergantung pada ketersediaan layanan Internet
+Banking dan validitas konfigurasi/akses yang digunakan.
+
+### 3. Autonotif
+
+Autonotif digunakan untuk menyiapkan template pesan notifikasi. Template
+yang sudah dikonfigurasi dapat digunakan kembali ketika transaksi baru
+diterima.
+
+### 4. Integrasi API dan Notifikasi Transaksi
+
+Proses otomatisasi transaksi pada diagram menggunakan Laravel Scheduler
+dengan interval pengambilan data setiap menit:
+
+1.  Scheduler menjalankan proses pengambilan data.
+2.  Aplikasi mengambil data dari Internet Banking.
+3.  Data transaksi baru disimpan ke database.
+4.  Sistem mengirimkan notifikasi melalui SMS Gateway.
+5.  Data juga dapat diteruskan ke API User sesuai integrasi yang
+    dikonfigurasi.
+
+> Interval satu menit merupakan konfigurasi alur pada backend sistem.
+
+## Web Flow
+
+Diagram berikut merangkum alur pengelolaan bank, pengambilan data
+Internet Banking, Autonotif, serta integrasi API dan SMS Gateway.
+
+![GoodDay E-Statement Web Flow](docs_github/images/web-flow.webp)
+
+## System Architecture
+
+GoodDay menggunakan satu codebase yang dapat dijalankan melalui dua mode
+deployment alternatif.
+
+![GoodDay System Architecture](docs_github/images/system-architecture.webp)
+
+### Mode 1 --- Docker Compose
+
+Docker Compose menjalankan komponen aplikasi pada satu host menggunakan
+Docker network dan persistent volume.
+
+Komponen yang digunakan pada deployment ini:
+
+-   Aplikasi Laravel.
+-   Database MySQL 8.
+-   phpMyAdmin untuk administrasi database.
+-   Docker network untuk komunikasi antar-container.
+-   Persistent volume untuk menyimpan data MySQL.
+
+Konfigurasi aktual service dan web server mengikuti `docker-compose.yml`
+serta `Dockerfile` pada repository.
+
+### Mode 2 --- Kubernetes (Kind)
+
+Kubernetes (Kind) digunakan untuk menjalankan aplikasi dalam cluster
+lokal dengan dua Node:
+
+  Node     Peran           Workload
+  -------- --------------- --------------------------------------------------
+  Node 1   Control Plane   Laravel Pod (Replica 1)
+  Node 2   Worker          Laravel Pod (Replica 2), MySQL Pod, phpMyAdmin Pod
+
+Pada deployment ini, komponen aplikasi diatur sebagai berikut:
+
+-   Setiap Laravel Pod terdiri dari dua container, yaitu Nginx sebagai web server dan PHP-FPM untuk menjalankan aplikasi Laravel. 
+-   Deployment Laravel menggunakan dua replica.
+-   Service Kubernetes menyediakan endpoint stabil untuk aplikasi.
+-   MySQL dijalankan sebagai satu replica dan diakses melalui Service
+    `mysql`.
+-   PVC `mysql-data` digunakan untuk penyimpanan data MySQL.
+-   phpMyAdmin dijalankan sebagai Deployment dan Service tersendiri pada Node Worker menggunakan image phpmyadmin:5.2-apache, yang sudah menyertakan Apache sebagai web server tanpa memerlukan Nginx tambahan.
+-   NodePort `30080` digunakan sebagai port akses aplikasi pada Node.
+    Pada konfigurasi Kind, port host `8080` dipetakan ke port Node
+    `30080`.
+
+**Catatan:** Kind menjalankan Node Kubernetes sebagai container. Karena
+itu, container aplikasi yang dikelola Kubernetes berjalan melalui
+container runtime di dalam Node Kind dan tidak selalu terlihat sebagai
+container aplikasi terpisah pada `docker ps` di host.
+
+## Technology Stack
+
+  Komponen                  Teknologi
+  ------------------------- ---------------------------------------------
+  Backend                   Laravel
+  Runtime                   PHP 8
+  Database                  MySQL 8
+  Web Server                Apache atau Nginx, sesuai mode deployment
+  PHP Process Manager       PHP-FPM pada deployment yang menggunakannya
+  Database Management       phpMyAdmin
+  Containerization          Docker
+  Container Orchestration   Kubernetes (Kind)
+  Database Storage          Docker Volume / Kubernetes PVC
+
+## Repository Structure
+
+``` text
+GoodDay/
+├── app/                  # Logic aplikasi Laravel
+├── bootstrap/            # Bootstrap aplikasi
+├── config/               # Konfigurasi Laravel
+├── database/             # Database migrations dan seeders
+├── k8s/                  # Manifest Kubernetes
+├── nginx/                # Konfigurasi Nginx
+├── public/               # Public assets dan entry point
+├── resources/             # Views dan frontend resources
+├── routes/               # Definisi route
+├── scripts/              # Script pendukung
+├── storage/              # Log, cache, dan file aplikasi
+├── Dockerfile            # Build image aplikasi
+├── docker-compose.yml    # Konfigurasi Docker Compose
+└── init.sql              # Inisialisasi database
 ```
 
-Kedua cara memakai `Dockerfile` dan `init.sql` yang sama. `init.sql` membuat tabel `items` beserta 3 baris contoh saat database pertama kali dibuat.
+## Menjalankan Project
 
-| Bagian | File |
-|---|---|
-| Endpoint | `routes/web.php` |
-| Tabel dan data contoh | `init.sql` |
-| Contoh environment variable | `.env.example`, `.env.db.example`, `.env.mysql.example` |
-| Image aplikasi | `Dockerfile`, `.dockerignore` |
-| Docker Compose | `docker-compose.yml` |
-| Script health check | `scripts/healthcheck.sh` |
-| Manifest Kubernetes | `k8s/` |
-
-## Prasyarat
+### Prerequisites
 
 - Linux, atau Windows dengan WSL2 (Ubuntu)
 - Git, `curl`, dan `openssl`
@@ -41,43 +165,117 @@ git clone https://github.com/23fajar23/GoodDay.git
 cd GoodDay
 ```
 
-## Menjalankan dengan Docker Compose
+### Manual Installation (Laravel) (Tanpa Docker & Kube)
 
-**1. Siapkan environment.** Jalankan sekali saja. Perintah ini membuat password acak, jadi menjalankannya lagi akan membuat password tidak cocok dengan database yang sudah ada.
+Gunakan langkah ini jika ingin menjalankan aplikasi secara langsung pada environment lokal tanpa Docker atau Kubernetes.
+
+#### 1. Database Setup
+
+1. Buat database MySQL dengan nama `mutasi`.
+2. Import dump database yang tersedia pada folder `Database` ke database tersebut.
+3. Pastikan MySQL berjalan dan konfigurasi koneksi database sudah sesuai.
+
+#### 2. Application Setup
+
+1. Masuk ke direktori aplikasi Laravel. Jika source code berada di folder `Project`, jalankan:
+
+   ```bash
+   cd Project
+   ```
+
+   Jika file `artisan`, `composer.json`, dan folder `app/` berada langsung di root repository, tetap gunakan direktori `GoodDay`.
+
+2. Salin file environment contoh:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+3. Sesuaikan konfigurasi database pada `.env`:
+
+   ```dotenv
+   DB_CONNECTION=mysql
+   DB_HOST=127.0.0.1
+   DB_PORT=3306
+   DB_DATABASE=mutasi
+   DB_USERNAME=your_database_username
+   DB_PASSWORD=your_database_password
+   ```
+
+4. Install dependency aplikasi:
+
+   ```bash
+   composer install
+   ```
+
+5. Generate application key:
+
+   ```bash
+   php artisan key:generate
+   ```
+
+#### 3. Database Migration (Jika Diperlukan)
+
+Jika menggunakan database kosong dan ingin membangun struktur database dari migration serta seeder Laravel, jalankan:
 
 ```bash
-cp .env.example .env
-cp .env.db.example .env.db
-cp .env.mysql.example .env.mysql
-sed -i -e "s|^APP_KEY=.*|APP_KEY=base64:$(openssl rand -base64 32)|" \
-       -e "s|^DB_PASSWORD=.*|DB_PASSWORD=$(openssl rand -hex 16)|" .env
-sed -i "s/change_me/$(openssl rand -hex 16)/" .env.db .env.mysql
+php artisan migrate --seed
 ```
 
-**2. Jalankan.** Port 80 dan 8081 harus kosong.
+Jika menggunakan dump database yang sudah di-import dari folder `Database`, jangan langsung menjalankan `php artisan migrate:refresh --seed`. Perintah tersebut akan me-reset tabel berdasarkan migration dan dapat menghapus data hasil import.
+
+Gunakan `migrate:refresh --seed` hanya jika memang ingin menghapus dan membangun ulang seluruh tabel berdasarkan migration dan seeder:
 
 ```bash
+php artisan migrate:refresh --seed
+```
+
+Pastikan database sudah dicadangkan sebelum menjalankan perintah tersebut.
+
+#### 4. Run Application
+
+Jalankan development server Laravel:
+
+```bash
+php artisan serve
+```
+
+Secara default, aplikasi dapat diakses melalui:
+
+```text
+http://127.0.0.1:8000
+```
+
+
+### Docker Compose
+
+Gunakan file environment contoh yang tersedia pada repository. Isi nilai
+rahasia sesuai environment masing-masing dan jangan commit file `.env`
+atau kredensial ke Git.
+
+``` bash
 docker compose up -d --build
 docker compose ps
 ```
 
-Tunggu sampai `goodday-mysql` berstatus `healthy` dan `goodday-app` berstatus `Up`.
+Periksa log jika ada service yang belum berjalan:
 
-**3. Tes.**
-
-```bash
-curl -i http://localhost/health
-curl http://localhost/items
+``` bash
+docker compose logs -f
 ```
 
-**4. Hentikan.**
+Hentikan stack:
 
-```bash
-docker compose down        # data tetap tersimpan
-docker compose down -v     # data ikut terhapus
+``` bash
+docker compose down
 ```
 
-## Menjalankan dengan Kubernetes (Kind)
+### Kubernetes (Kind)
+
+Mode Kubernetes menggunakan manifest pada folder `k8s/`. Buat cluster
+sesuai konfigurasi Kind, siapkan Secret dan ConfigMap, lalu deploy
+komponen sesuai urutan dependensinya.
+
 
 **1. Buat secret.** File `k8s/secret.yaml` diabaikan Git.
 
@@ -162,6 +360,15 @@ docker compose stop app
 docker compose start app
 ```
 
+Contoh perintah pemeriksaan:
+
+``` bash
+kubectl get nodes -o wide
+kubectl get pods -o wide
+kubectl get services
+kubectl get pvc
+```
+
 ## Keputusan desain
 
 - **Konfigurasi dari environment variable.** Password tidak ditulis di kode, dan file `.env` serta `k8s/secret.yaml` tidak masuk Git.
@@ -169,6 +376,32 @@ docker compose start app
 - **Probe ke `/health`.** Endpoint ini juga mengecek database, jadi trafik hanya dikirim ke pod yang benar-benar siap.
 - **Kind untuk cluster lokal.** Kind berjalan di atas Docker, dan konfigurasi cluster-nya tersimpan di repo.
 - **PVC untuk MySQL.** Data tetap ada walaupun pod MySQL dihapus.
+
+
+## Konfigurasi dan Keamanan
+
+-   Simpan password database, APP_KEY, token, dan kredensial integrasi
+    di environment variable atau Kubernetes Secret.
+-   Jangan memasukkan file `.env`, Secret aktual, token, maupun
+    kredensial Internet Banking ke repository.
+-   Batasi akses ke phpMyAdmin dan endpoint administrasi.
+-   Gunakan HTTPS dan pengaturan akses jaringan yang sesuai ketika
+    aplikasi dipasang pada server.
+-   Lindungi proses scraping dan integrasi eksternal dari penyalahgunaan
+    serta perubahan halaman/endpoint pihak ketiga.
+
+
+## Catatan Deployment
+
+Docker Compose dan Kubernetes (Kind) pada repository ini merupakan dua
+alternatif cara menjalankan aplikasi. Pastikan hanya mode yang dipilih
+yang menggunakan port host terkait agar tidak terjadi konflik port.
+
+Konfigurasi pada diagram merupakan gambaran arsitektur deployment. Untuk
+detail implementasi, selalu rujuk file `Dockerfile`,
+`docker-compose.yml`, folder `nginx/`, dan manifest pada `k8s/` karena
+konfigurasi aktual dapat berubah mengikuti environment.
+
 
 ## Pemecahan masalah
 
@@ -178,5 +411,3 @@ docker compose start app
 | `/health` menghasilkan `500` | Database belum siap. Tunggu, lalu cek `docker compose logs mysql` atau `kubectl logs deployment/mysql` |
 | Tabel `items` tidak ada | `init.sql` hanya dijalankan saat volume database masih kosong |
 | Pod `ErrImageNeverPull` | Ulangi `kind load docker-image goodday-app:local --name goodday` |
-
-Setup ini untuk lab, bukan production. Endpoint `/items` tidak memakai login.
