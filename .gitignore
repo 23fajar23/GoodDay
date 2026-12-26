@@ -2,3 +2,21 @@
 node_modules/
 backups/*.sql
 *.log
+
+# Database backup
+BackupDB/
+backups/
+*.sql.gz
+mutasi.sql
+
+# Sensitive configuration
+.env
+.env.*
+!.env.example
+k8s/secret.yaml
+
+# Generated backup
+goodday-app-backup.yaml
+
+# Local binary
+kubectl
