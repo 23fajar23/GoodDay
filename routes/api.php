@@ -43,7 +43,7 @@ Route::get('/health', function () {
 });
 
 Route::get('/items', function () {
-    $items = DB::table('announcements')->orderBy('id', 'desc')->get();
+    $items = DB::table('items')->orderBy('id', 'desc')->get();
     return response()->json(['data' => $items], 200);
 });
 
@@ -53,11 +53,11 @@ Route::post('/items', function (Request $request) {
     if (!is_string($name) || trim($name) === '') {
         return response()->json(['error' => 'name is required'], 422);
     }
-    $id = DB::table('announcements')->insertGetId([
+    $id = DB::table('items')->insertGetId([
         'name' => trim($name),
         'description' => is_string($description) ? $description : null,
         'created_at' => now(),
     ]);
-    $item = DB::table('announcements')->where('id', $id)->first();
+    $item = DB::table('items')->where('id', $id)->first();
     return response()->json(['data' => $item], 201);
 });
