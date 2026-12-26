@@ -3,7 +3,11 @@ set -Eeuo pipefail
 
 # ==========================================
 # BACKUP DATABASE MYSQL - KUBERNETES / KIND
+# TIMEZONE: WIB (UTC+7)
 # ==========================================
+
+# Timezone khusus script, tidak mengubah timezone VPS
+export TZ="Asia/Jakarta"
 
 APP_DIR="/data/e-statment/GoodDay/BackupDB"
 BACKUP_DIR="$APP_DIR/db"
@@ -15,46 +19,85 @@ POD_SELECTOR="app=mysql"
 # Backup disimpan selama 3 hari
 RETENTION_DAYS=3
 
+# Timestamp menggunakan WIB
 TIMESTAMP=$(date '+%Y-%m-%d_%H-%M-%S')
+
 BACKUP_FILE="$BACKUP_DIR/mysql-backup-$TIMESTAMP.sql.gz"
 TEMP_FILE="$BACKUP_FILE.tmp"
 LOG_FILE="$LOG_DIR/backup-database.log"
 
 mkdir -p "$BACKUP_DIR" "$LOG_DIR"
 
-# Semua output masuk ke log
+# ==========================================
+# LOG APPEND (TIDAK MENGHAPUS LOG LAMA)
+# ==========================================
+
 exec >> "$LOG_FILE" 2>&1
 
 echo
-echo "=========================================="
-echo "Backup database dimulai: $(date '+%F %T')"
-echo "=========================================="
+echo "=================================================="
+echo "BACKUP DATABASE MYSQL"
+echo "Timezone    : Asia/Jakarta (WIB / UTC+7)"
+echo "Mulai       : $(date '+%Y-%m-%d %H:%M:%S WIB')"
+echo "=================================================="
+
+# ==========================================
+# ERROR HANDLER
+# ==========================================
 
 cleanup() {
     rm -f "$TEMP_FILE"
 }
-trap cleanup EXIT
 
-# Cegah dua proses backup berjalan bersamaan
+handle_error() {
+    EXIT_CODE=$?
+
+    echo
+    echo "[ERROR] Backup gagal!"
+    echo "[ERROR] Exit code: $EXIT_CODE"
+    echo "[ERROR] Waktu: $(date '+%Y-%m-%d %H:%M:%S WIB')"
+    echo "=================================================="
+
+    exit "$EXIT_CODE"
+}
+
+trap cleanup EXIT
+trap handle_error ERR
+
+# ==========================================
+# LOCK
+# ==========================================
+
 exec 9>"$BACKUP_DIR/backup.lock"
+
 if ! flock -n 9; then
-    echo "[INFO] Backup lain sedang berjalan. Proses dibatalkan."
+    echo "[INFO] Backup lain sedang berjalan."
+    echo "[INFO] Proses dibatalkan."
     exit 0
 fi
 
-# Periksa kubectl
+# ==========================================
+# PERIKSA KUBECTL
+# ==========================================
+
 if ! command -v kubectl >/dev/null 2>&1; then
     echo "[ERROR] kubectl tidak ditemukan."
     exit 1
 fi
 
-# Periksa koneksi Kubernetes
+# ==========================================
+# PERIKSA KONEKSI KUBERNETES
+# ==========================================
+
 if ! kubectl cluster-info >/dev/null 2>&1; then
     echo "[ERROR] Tidak dapat terhubung ke Kubernetes."
     exit 1
 fi
 
-# Cari Pod MySQL yang sedang Running
+# ==========================================
+# CARI POD MYSQL
+# ==========================================
+
 MYSQL_POD=$(kubectl get pods \
     -n "$NAMESPACE" \
     -l "$POD_SELECTOR" \
@@ -63,15 +106,18 @@ MYSQL_POD=$(kubectl get pods \
 
 if [[ -z "$MYSQL_POD" ]]; then
     echo "[ERROR] Pod MySQL tidak ditemukan."
-    echo "Namespace: $NAMESPACE"
-    echo "Selector: $POD_SELECTOR"
+    echo "[INFO] Namespace: $NAMESPACE"
+    echo "[INFO] Selector: $POD_SELECTOR"
     exit 1
 fi
 
 echo "[INFO] Pod MySQL: $MYSQL_POD"
 echo "[INFO] Memulai proses mysqldump..."
 
-# Jalankan dump di dalam Pod MySQL, lalu kompres di VPS.
+# ==========================================
+# BACKUP DATABASE
+# ==========================================
+
 kubectl exec -n "$NAMESPACE" "$MYSQL_POD" -- sh -c '
     set -eu
 
@@ -104,7 +150,10 @@ kubectl exec -n "$NAMESPACE" "$MYSQL_POD" -- sh -c '
         --hex-blob
 ' | gzip -c > "$TEMP_FILE"
 
-# Pastikan file hasil backup valid
+# ==========================================
+# VALIDASI BACKUP
+# ==========================================
+
 if [[ ! -s "$TEMP_FILE" ]]; then
     echo "[ERROR] File backup kosong."
     exit 1
@@ -115,15 +164,22 @@ if ! gzip -t "$TEMP_FILE"; then
     exit 1
 fi
 
-# Simpan hasil dengan nama final
+# ==========================================
+# SIMPAN BACKUP
+# ==========================================
+
 mv "$TEMP_FILE" "$BACKUP_FILE"
 
 echo "[SUCCESS] Backup berhasil dibuat."
 echo "[FILE] $BACKUP_FILE"
 echo "[SIZE] $(du -h "$BACKUP_FILE" | awk '{print $1}')"
 
-# Hapus backup lama
+# ==========================================
+# HAPUS BACKUP LAMA
+# ==========================================
+
 echo "[INFO] Menghapus backup lebih dari $RETENTION_DAYS hari..."
+
 find "$BACKUP_DIR" \
     -maxdepth 1 \
     -type f \
@@ -131,5 +187,11 @@ find "$BACKUP_DIR" \
     -mtime +"$RETENTION_DAYS" \
     -print -delete
 
-echo "[DONE] Backup selesai: $(date '+%F %T')"
-echo "=========================================="
+# ==========================================
+# SELESAI
+# ==========================================
+
+echo "[SUCCESS] Backup selesai."
+echo "[TIME] $(date '+%Y-%m-%d %H:%M:%S WIB')"
+echo "=================================================="
+
