@@ -3,7 +3,7 @@
 Aplikasi web berbasis Laravel dan MySQL untuk pengelolaan data
 transaksi, integrasi perbankan, dan notifikasi transaksi.
 
-## Gambaran Project
+## Overview Project
 
 GoodDay dikembangkan sebagai aplikasi E-Statement dengan beberapa alur
 utama: pengelolaan data bank, pengambilan data transaksi dari Internet
@@ -17,7 +17,7 @@ pada host/port yang sama.
 
 ## Fitur dan Web Flow
 
-### 1. Pengelolaan Bank
+### 1. Bank Management
 
 Aplikasi menyediakan operasi dasar pengelolaan data bank:
 
@@ -26,7 +26,7 @@ Aplikasi menyediakan operasi dasar pengelolaan data bank:
 -   **Read** --- melihat data yang tersimpan.
 -   **Delete** --- menghapus data setelah konfirmasi.
 
-### 2. Integrasi Internet Banking
+### 2. Integration Internet Banking
 
 Alur pengambilan data transaksi melalui sistem Internet Banking:
 
@@ -45,7 +45,7 @@ Autonotif digunakan untuk menyiapkan template pesan notifikasi. Template
 yang sudah dikonfigurasi dapat digunakan kembali ketika transaksi baru
 diterima.
 
-### 4. Integrasi API dan Notifikasi Transaksi
+### 4. Integration API and Notif Transaction
 
 Proses otomatisasi transaksi pada diagram menggunakan Laravel Scheduler
 dengan interval pengambilan data setiap menit:
@@ -151,7 +151,7 @@ GoodDay/
 └── init.sql              # Inisialisasi database
 ```
 
-## Menjalankan Project
+## Run Project
 
 ### Prerequisites
 
@@ -165,7 +165,7 @@ git clone https://github.com/23fajar23/GoodDay.git
 cd GoodDay
 ```
 
-### Manual Installation (Laravel) (Tanpa Docker & Kube)
+### Manual Installation (Laravel) (Without Docker & Kube)
 
 Gunakan langkah ini jika ingin menjalankan aplikasi secara langsung pada environment lokal tanpa Docker atau Kubernetes.
 
@@ -326,6 +326,15 @@ docker start goodday-control-plane    # nyalakan lagi
 kind delete cluster --name goodday    # cluster dan data terhapus
 ```
 
+Contoh perintah pemeriksaan:
+
+``` bash
+kubectl get nodes -o wide
+kubectl get pods -o wide
+kubectl get services
+kubectl get pvc
+```
+
 ## Endpoint
 
 | Method | Path | Hasil |
@@ -342,7 +351,7 @@ curl -i -X POST http://localhost:8080/items \
   -d '{"name":"contoh","description":"dari curl"}'
 ```
 
-## Script otomatisasi
+## Script Check Connectivity Database
 
 `scripts/healthcheck.sh` mengecek status semua container di `docker-compose.yml` dan memanggil `GET /health`. Jalankan setelah stack Docker Compose menyala.
 
@@ -360,16 +369,7 @@ docker compose stop app
 docker compose start app
 ```
 
-Contoh perintah pemeriksaan:
-
-``` bash
-kubectl get nodes -o wide
-kubectl get pods -o wide
-kubectl get services
-kubectl get pvc
-```
-
-## Keputusan desain
+## Design Decision
 
 - **Konfigurasi dari environment variable.** Password tidak ditulis di kode, dan file `.env` serta `k8s/secret.yaml` tidak masuk Git.
 - **Aplikasi menunggu database.** Compose memakai healthcheck MySQL dan `depends_on`, sedangkan Kubernetes memakai startup dan readiness probe.
@@ -378,7 +378,7 @@ kubectl get pvc
 - **PVC untuk MySQL.** Data tetap ada walaupun pod MySQL dihapus.
 
 
-## Konfigurasi dan Keamanan
+## Config & Security
 
 -   Simpan password database, APP_KEY, token, dan kredensial integrasi
     di environment variable atau Kubernetes Secret.
@@ -391,7 +391,7 @@ kubectl get pvc
     serta perubahan halaman/endpoint pihak ketiga.
 
 
-## Catatan Deployment
+## Notes Deployment
 
 Docker Compose dan Kubernetes (Kind) pada repository ini merupakan dua
 alternatif cara menjalankan aplikasi. Pastikan hanya mode yang dipilih
@@ -403,7 +403,7 @@ detail implementasi, selalu rujuk file `Dockerfile`,
 konfigurasi aktual dapat berubah mengikuti environment.
 
 
-## Pemecahan masalah
+## Troubleshooting
 
 | Gejala | Solusi |
 |---|---|
