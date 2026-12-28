@@ -165,7 +165,7 @@ git clone https://github.com/23fajar23/GoodDay.git
 cd GoodDay
 ```
 
-### Manual Installation (Laravel) (Without Docker & Kube)
+### Manual Installation (Laravel) (Without Docker & Kubernetes)
 
 Gunakan langkah ini jika ingin menjalankan aplikasi secara langsung pada environment lokal tanpa Docker atau Kubernetes.
 
