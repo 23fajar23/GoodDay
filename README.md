@@ -21,10 +21,10 @@ pada host/port yang sama.
 
 Aplikasi menyediakan operasi dasar pengelolaan data bank:
 
--   **Create** --- menambahkan data atau konfigurasi bank.
--   **Update** --- memperbarui data bank.
--   **Read** --- melihat data yang tersimpan.
--   **Delete** --- menghapus data setelah konfirmasi.
+- **Create** --- menambahkan data atau konfigurasi bank.
+- **Update** --- memperbarui data bank.
+- **Read** --- melihat data yang tersimpan.
+- **Delete** --- menghapus data setelah konfirmasi.
 
 ### 2. Integration Internet Banking
 
@@ -80,11 +80,11 @@ Docker network dan persistent volume.
 
 Komponen yang digunakan pada deployment ini:
 
--   Aplikasi Laravel.
--   Database MySQL 8.
--   phpMyAdmin untuk administrasi database.
--   Docker network untuk komunikasi antar-container.
--   Persistent volume untuk menyimpan data MySQL.
+- Aplikasi Laravel.
+- Database MySQL 8.
+- phpMyAdmin untuk administrasi database.
+- Docker network untuk komunikasi antar-container.
+- Persistent volume untuk menyimpan data MySQL.
 
 Konfigurasi aktual service dan web server mengikuti `docker-compose.yml`
 serta `Dockerfile` pada repository.
@@ -94,23 +94,25 @@ serta `Dockerfile` pada repository.
 Kubernetes (Kind) digunakan untuk menjalankan aplikasi dalam cluster
 lokal dengan dua Node:
 
-  Node     Peran           Workload
-  -------- --------------- --------------------------------------------------
-  Node 1   Control Plane   Laravel Pod (Replica 1)
-  Node 2   Worker          Laravel Pod (Replica 2), MySQL Pod, phpMyAdmin Pod
+Node Peran Workload
+
+---
+
+Node 1 Control Plane Laravel Pod (Replica 1)
+Node 2 Worker Laravel Pod (Replica 2), MySQL Pod, phpMyAdmin Pod
 
 Pada deployment ini, komponen aplikasi diatur sebagai berikut:
 
--   Setiap Laravel Pod terdiri dari dua container, yaitu Nginx sebagai web server dan PHP-FPM untuk menjalankan aplikasi Laravel. 
--   Deployment Laravel menggunakan dua replica.
--   Service Kubernetes menyediakan endpoint stabil untuk aplikasi.
--   MySQL dijalankan sebagai satu replica dan diakses melalui Service
-    `mysql`.
--   PVC `mysql-data` digunakan untuk penyimpanan data MySQL.
--   phpMyAdmin dijalankan sebagai Deployment dan Service tersendiri pada Node Worker menggunakan image phpmyadmin:5.2-apache, yang sudah menyertakan Apache sebagai web server tanpa memerlukan Nginx tambahan.
--   NodePort `30080` digunakan sebagai port akses aplikasi pada Node.
-    Pada konfigurasi Kind, port host `8080` dipetakan ke port Node
-    `30080`.
+- Setiap Laravel Pod terdiri dari dua container, yaitu Nginx sebagai web server dan PHP-FPM untuk menjalankan aplikasi Laravel.
+- Deployment Laravel menggunakan dua replica.
+- Service Kubernetes menyediakan endpoint stabil untuk aplikasi.
+- MySQL dijalankan sebagai satu replica dan diakses melalui Service
+  `mysql`.
+- PVC `mysql-data` digunakan untuk penyimpanan data MySQL.
+- phpMyAdmin dijalankan sebagai Deployment dan Service tersendiri pada Node Worker menggunakan image phpmyadmin:5.2-apache, yang sudah menyertakan Apache sebagai web server tanpa memerlukan Nginx tambahan.
+- NodePort `30080` digunakan sebagai port akses aplikasi pada Node.
+  Pada konfigurasi Kind, port host `8080` dipetakan ke port Node
+  `30080`.
 
 **Catatan:** Kind menjalankan Node Kubernetes sebagai container. Karena
 itu, container aplikasi yang dikelola Kubernetes berjalan melalui
@@ -119,21 +121,77 @@ container aplikasi terpisah pada `docker ps` di host.
 
 ## Technology Stack
 
-  Komponen                  Teknologi
-  ------------------------- ---------------------------------------------
-  Backend                   Laravel
-  Runtime                   PHP 8
-  Database                  MySQL 8
-  Web Server                Apache atau Nginx, sesuai mode deployment
-  PHP Process Manager       PHP-FPM pada deployment yang menggunakannya
-  Database Management       phpMyAdmin
-  Containerization          Docker
-  Container Orchestration   Kubernetes (Kind)
-  Database Storage          Docker Volume / Kubernetes PVC
+Komponen Teknologi
+
+---
+
+Backend Laravel
+Runtime PHP 8
+Database MySQL 8
+Web Server Apache atau Nginx, sesuai mode deployment
+PHP Process Manager PHP-FPM pada deployment yang menggunakannya
+Database Management phpMyAdmin
+Containerization Docker
+Container Orchestration Kubernetes (Kind)
+Database Storage Docker Volume / Kubernetes PVC
+
+### Application Runtime Specifications
+
+Spesifikasi berikut diperoleh dari pemeriksaan environment aplikasi pada server GoodDay Mini-Lab.
+
+| Component         | Version    |
+| ----------------- | ---------- |
+| Laravel Framework | 8.83.27    |
+| PHP               | 8.0.28     |
+| Composer          | 2.2.34     |
+| MySQL             | 8.0        |
+| phpMyAdmin        | 5.2-apache |
+
+### Docker Image Specifications
+
+Daftar berikut menunjukkan Docker Image yang tersedia pada host saat pemeriksaan, beserta base operating system dan arsitekturnya.
+
+| Docker Image            | Base Operating System     | OS Version | Architecture |
+| ----------------------- | ------------------------- | ---------- | ------------ |
+| `goodday-app:latest`    | Alpine Linux              | 3.16.5     | `amd64`      |
+| `goodday-app:local`     | Alpine Linux              | 3.24.4     | `amd64`      |
+| `goodday-fpm:local`     | Alpine Linux              | 3.16.5     | `amd64`      |
+| `goodday-nginx:latest`  | Alpine Linux              | 3.24.4     | `amd64`      |
+| `mysql:8.0`             | Oracle Linux Server       | 9.7        | `amd64`      |
+| `phpmyadmin:5.2-apache` | Debian GNU/Linux (Trixie) | 13         | `amd64`      |
+
+### Kubernetes and Kind Specifications
+
+| Component              | Version / Specification        |
+| ---------------------- | ------------------------------ |
+| Kind                   | v0.24.0                        |
+| Kubernetes Server      | v1.31.0                        |
+| kubectl Client         | v1.38.0                        |
+| Kustomize              | v5.8.3                         |
+| Node Container Runtime | containerd 1.7.18              |
+| Node Operating System  | Debian GNU/Linux 12 (Bookworm) |
+| Node Architecture      | `linux/amd64`                  |
+
+**Cluster Nodes:**
+
+| Node                    | Role          | Kubernetes Version | Status |
+| ----------------------- | ------------- | ------------------ | ------ |
+| `goodday-control-plane` | Control Plane | v1.31.0            | Ready  |
+| `goodday-worker`        | Worker        | v1.31.0            | Ready  |
+
+**Workload Snapshot:**
+
+| Workload            | Running Pods |              Containers per Pod | Status saat pemeriksaan |
+| ------------------- | -----------: | ------------------------------: | ----------------------- |
+| Laravel Application |            2 | 2 (`app` / PHP-FPM dan `nginx`) | Running                 |
+| MySQL               |            1 |                               1 | Running                 |
+| phpMyAdmin          |            1 |                               1 | Running                 |
+
+Pada saat pemeriksaan, satu Laravel Pod berjalan pada `goodday-control-plane` dan satu Laravel Pod berjalan pada `goodday-worker`. Pod MySQL dan phpMyAdmin berjalan pada `goodday-worker`. Penempatan Pod dapat berubah sesuai keputusan Kubernetes Scheduler.
 
 ## Repository Structure
 
-``` text
+```text
 GoodDay/
 ├── app/                  # Logic aplikasi Laravel
 ├── bootstrap/            # Bootstrap aplikasi
@@ -246,27 +304,26 @@ Secara default, aplikasi dapat diakses melalui:
 http://127.0.0.1:8000
 ```
 
-
 ### Docker Compose
 
 Gunakan file environment contoh yang tersedia pada repository. Isi nilai
 rahasia sesuai environment masing-masing dan jangan commit file `.env`
 atau kredensial ke Git.
 
-``` bash
+```bash
 docker compose up -d --build
 docker compose ps
 ```
 
 Periksa log jika ada service yang belum berjalan:
 
-``` bash
+```bash
 docker compose logs -f
 ```
 
 Hentikan stack:
 
-``` bash
+```bash
 docker compose down
 ```
 
@@ -275,7 +332,6 @@ docker compose down
 Mode Kubernetes menggunakan manifest pada folder `k8s/`. Buat cluster
 sesuai konfigurasi Kind, siapkan Secret dan ConfigMap, lalu deploy
 komponen sesuai urutan dependensinya.
-
 
 **1. Buat secret.** File `k8s/secret.yaml` diabaikan Git.
 
@@ -328,7 +384,7 @@ kind delete cluster --name goodday    # cluster dan data terhapus
 
 Contoh perintah pemeriksaan:
 
-``` bash
+```bash
 kubectl get nodes -o wide
 kubectl get pods -o wide
 kubectl get services
@@ -337,11 +393,11 @@ kubectl get pvc
 
 ## Endpoint
 
-| Method | Path | Hasil |
-|---|---|---|
-| `GET` | `/health` | `200` jika database terhubung, `500` jika tidak |
-| `GET` | `/items` | `200` dan daftar item |
-| `POST` | `/items` | `201` dan item baru, atau `422` jika `name` kosong |
+| Method | Path      | Hasil                                              |
+| ------ | --------- | -------------------------------------------------- |
+| `GET`  | `/health` | `200` jika database terhubung, `500` jika tidak    |
+| `GET`  | `/items`  | `200` dan daftar item                              |
+| `POST` | `/items`  | `201` dan item baru, atau `422` jika `name` kosong |
 
 Contoh menambah data. Untuk Docker Compose, ganti alamatnya menjadi `http://localhost/items`.
 
@@ -377,19 +433,17 @@ docker compose start app
 - **Kind untuk cluster lokal.** Kind berjalan di atas Docker, dan konfigurasi cluster-nya tersimpan di repo.
 - **PVC untuk MySQL.** Data tetap ada walaupun pod MySQL dihapus.
 
-
 ## Config & Security
 
--   Simpan password database, APP_KEY, token, dan kredensial integrasi
-    di environment variable atau Kubernetes Secret.
--   Jangan memasukkan file `.env`, Secret aktual, token, maupun
-    kredensial Internet Banking ke repository.
--   Batasi akses ke phpMyAdmin dan endpoint administrasi.
--   Gunakan HTTPS dan pengaturan akses jaringan yang sesuai ketika
-    aplikasi dipasang pada server.
--   Lindungi proses scraping dan integrasi eksternal dari penyalahgunaan
-    serta perubahan halaman/endpoint pihak ketiga.
-
+- Simpan password database, APP_KEY, token, dan kredensial integrasi
+  di environment variable atau Kubernetes Secret.
+- Jangan memasukkan file `.env`, Secret aktual, token, maupun
+  kredensial Internet Banking ke repository.
+- Batasi akses ke phpMyAdmin dan endpoint administrasi.
+- Gunakan HTTPS dan pengaturan akses jaringan yang sesuai ketika
+  aplikasi dipasang pada server.
+- Lindungi proses scraping dan integrasi eksternal dari penyalahgunaan
+  serta perubahan halaman/endpoint pihak ketiga.
 
 ## Notes Deployment
 
@@ -402,12 +456,11 @@ detail implementasi, selalu rujuk file `Dockerfile`,
 `docker-compose.yml`, folder `nginx/`, dan manifest pada `k8s/` karena
 konfigurasi aktual dapat berubah mengikuti environment.
 
-
 ## Troubleshooting
 
-| Gejala | Solusi |
-|---|---|
-| `port is already allocated` | Matikan program lain yang memakai port 80, 8081, atau 8080 |
+| Gejala                       | Solusi                                                                                                 |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `port is already allocated`  | Matikan program lain yang memakai port 80, 8081, atau 8080                                             |
 | `/health` menghasilkan `500` | Database belum siap. Tunggu, lalu cek `docker compose logs mysql` atau `kubectl logs deployment/mysql` |
-| Tabel `items` tidak ada | `init.sql` hanya dijalankan saat volume database masih kosong |
-| Pod `ErrImageNeverPull` | Ulangi `kind load docker-image goodday-app:local --name goodday` |
+| Tabel `items` tidak ada      | `init.sql` hanya dijalankan saat volume database masih kosong                                          |
+| Pod `ErrImageNeverPull`      | Ulangi `kind load docker-image goodday-app:local --name goodday`                                       |
