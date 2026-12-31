@@ -94,12 +94,13 @@ serta `Dockerfile` pada repository.
 Kubernetes (Kind) digunakan untuk menjalankan aplikasi dalam cluster
 lokal dengan dua Node:
 
-Node Peran Workload
+| Node   | Peran         | Workload                                           |
+| ------ | ------------- | -------------------------------------------------- |
+| Node 1 | Control Plane | Laravel Pod (Replica 1)                            |
+| Node 2 | Worker        | Laravel Pod (Replica 2), MySQL Pod, phpMyAdmin Pod |
 
----
-
-Node 1 Control Plane Laravel Pod (Replica 1)
-Node 2 Worker Laravel Pod (Replica 2), MySQL Pod, phpMyAdmin Pod
+Tabel di atas adalah kondisi pada server mini-lab. Pada cluster Kind baru,
+kedua Laravel Pod dapat berjalan di Worker sesuai keputusan Kubernetes Scheduler.
 
 Pada deployment ini, komponen aplikasi diatur sebagai berikut:
 
@@ -121,19 +122,16 @@ container aplikasi terpisah pada `docker ps` di host.
 
 ## Technology Stack
 
-Komponen Teknologi
-
----
-
-Backend Laravel
-Runtime PHP 8
-Database MySQL 8
-Web Server Apache atau Nginx, sesuai mode deployment
-PHP Process Manager PHP-FPM pada deployment yang menggunakannya
-Database Management phpMyAdmin
-Containerization Docker
-Container Orchestration Kubernetes (Kind)
-Database Storage Docker Volume / Kubernetes PVC
+| Komponen                | Teknologi                              |
+| ----------------------- | -------------------------------------- |
+| Backend                 | Laravel 8                              |
+| Runtime                 | PHP 8.0 (PHP-FPM)                      |
+| Database                | MySQL 8.0                              |
+| Web Server              | Nginx                                  |
+| Database Management     | phpMyAdmin (Apache)                    |
+| Containerization        | Docker dan Docker Compose              |
+| Container Orchestration | Kubernetes (Kind)                      |
+| Database Storage        | Docker Volume / Kubernetes PVC         |
 
 ### Application Runtime Specifications
 
@@ -229,19 +227,12 @@ Gunakan langkah ini jika ingin menjalankan aplikasi secara langsung pada environ
 
 #### 1. Database Setup
 
-1. Buat database MySQL dengan nama `mutasi`.
-2. Import dump database yang tersedia pada folder `Database` ke database tersebut.
-3. Pastikan MySQL berjalan dan konfigurasi koneksi database sudah sesuai.
+1. Pastikan MySQL berjalan, lalu buat database dengan nama `mutasi`.
+2. Siapkan user MySQL yang memiliki akses ke database tersebut.
 
 #### 2. Application Setup
 
-1. Masuk ke direktori aplikasi Laravel. Jika source code berada di folder `Project`, jalankan:
-
-   ```bash
-   cd Project
-   ```
-
-   Jika file `artisan`, `composer.json`, dan folder `app/` berada langsung di root repository, tetap gunakan direktori `GoodDay`.
+1. Jalankan semua perintah dari root repository `GoodDay`.
 
 2. Salin file environment contoh:
 
@@ -272,23 +263,14 @@ Gunakan langkah ini jika ingin menjalankan aplikasi secara langsung pada environ
    php artisan key:generate
    ```
 
-#### 3. Database Migration (Jika Diperlukan)
+#### 3. Database Migration
 
-Jika menggunakan database kosong dan ingin membangun struktur database dari migration serta seeder Laravel, jalankan:
+Buat struktur tabel aplikasi, lalu tabel `items` beserta data contohnya:
 
 ```bash
 php artisan migrate --seed
+mysql -u your_database_username -p mutasi < init.sql
 ```
-
-Jika menggunakan dump database yang sudah di-import dari folder `Database`, jangan langsung menjalankan `php artisan migrate:refresh --seed`. Perintah tersebut akan me-reset tabel berdasarkan migration dan dapat menghapus data hasil import.
-
-Gunakan `migrate:refresh --seed` hanya jika memang ingin menghapus dan membangun ulang seluruh tabel berdasarkan migration dan seeder:
-
-```bash
-php artisan migrate:refresh --seed
-```
-
-Pastikan database sudah dicadangkan sebelum menjalankan perintah tersebut.
 
 #### 4. Run Application
 
@@ -306,13 +288,39 @@ http://127.0.0.1:8000
 
 ### Docker Compose
 
-Gunakan file environment contoh yang tersedia pada repository. Isi nilai
-rahasia sesuai environment masing-masing dan jangan commit file `.env`
-atau kredensial ke Git.
+**1. Siapkan environment.** Jalankan sekali saja. Password dibuat acak, jadi
+menjalankannya lagi membuat password tidak cocok dengan database yang sudah ada.
+
+```bash
+cp .env.example .env
+cp .env.mysql.example .env.mysql
+DB_PASS=$(openssl rand -hex 16)
+sed -i -e "s|^APP_KEY=.*|APP_KEY=base64:$(openssl rand -base64 32)|" \
+       -e "s|CHANGE_ME_DB_PASSWORD|$DB_PASS|" .env
+sed -i -e "s|CHANGE_ME_ROOT_PASSWORD|$(openssl rand -hex 16)|" \
+       -e "s|CHANGE_ME_DB_PASSWORD|$DB_PASS|" .env.mysql
+```
+
+Jangan commit `.env` dan `.env.mysql` yang sudah berisi password.
+
+**2. Siapkan volume database.** Aman dijalankan walaupun volume sudah ada.
+
+```bash
+docker volume create goodday_mysql_data
+```
+
+**3. Jalankan.** Port 80 harus kosong.
 
 ```bash
 docker compose up -d --build
 docker compose ps
+```
+
+**4. Tes.** Tunggu sampai `goodday-mysql` berstatus `healthy`.
+
+```bash
+curl -i http://localhost/health
+curl http://localhost/items
 ```
 
 Periksa log jika ada service yang belum berjalan:
@@ -321,7 +329,7 @@ Periksa log jika ada service yang belum berjalan:
 docker compose logs -f
 ```
 
-Hentikan stack:
+Hentikan stack (data tetap tersimpan):
 
 ```bash
 docker compose down
@@ -333,7 +341,23 @@ Mode Kubernetes menggunakan manifest pada folder `k8s/`. Buat cluster
 sesuai konfigurasi Kind, siapkan Secret dan ConfigMap, lalu deploy
 komponen sesuai urutan dependensinya.
 
-**1. Buat secret.** File `k8s/secret.yaml` diabaikan Git.
+**1. Buat cluster.** Port 8080 harus kosong.
+
+```bash
+kind create cluster --config k8s/kind-config.yaml
+kubectl wait --for=condition=Ready node --all --timeout=120s
+```
+
+**2. Build kedua image dan muat ke cluster.** `goodday-fpm` menjalankan Laravel,
+sedangkan `goodday-app` berisi Nginx.
+
+```bash
+docker build --target app -t goodday-fpm:local .
+docker build --target nginx -t goodday-app:local .
+kind load docker-image goodday-fpm:local goodday-app:local --name goodday
+```
+
+**3. Buat secret.** File `k8s/secret.yaml` diabaikan Git.
 
 ```bash
 sed -e "s|GANTI_APP_KEY|base64:$(openssl rand -base64 32)|" \
@@ -342,25 +366,12 @@ sed -e "s|GANTI_APP_KEY|base64:$(openssl rand -base64 32)|" \
     k8s/secret.example.yaml > k8s/secret.yaml
 ```
 
-**2. Buat cluster.** Port 8080 harus kosong.
-
-```bash
-kind create cluster --config k8s/kind-config.yaml
-kubectl wait --for=condition=Ready node --all --timeout=120s
-```
-
-**3. Build image dan muat ke cluster.**
-
-```bash
-docker build -t goodday-app:local .
-kind load docker-image goodday-app:local --name goodday
-```
-
 **4. Deploy.** Jangan memakai `kubectl apply -f k8s/`, karena `secret.example.yaml` ikut diterapkan.
 
 ```bash
 kubectl create configmap mysql-init --from-file=init.sql
-kubectl apply -f k8s/secret.yaml -f k8s/configmap.yaml -f k8s/mysql.yaml
+kubectl apply -f k8s/secret.yaml -f k8s/configmap.yaml -f k8s/nginx-configmap.yaml
+kubectl apply -f k8s/mysql.yaml -f k8s/phpmyadmin.yaml
 kubectl rollout status deployment/mysql --timeout=10m
 kubectl apply -f k8s/deployment.yaml -f k8s/service.yaml
 kubectl rollout status deployment/goodday-app --timeout=10m
@@ -377,9 +388,9 @@ curl http://localhost:8080/items
 **6. Hentikan.**
 
 ```bash
-docker stop goodday-control-plane     # data tetap tersimpan
-docker start goodday-control-plane    # nyalakan lagi
-kind delete cluster --name goodday    # cluster dan data terhapus
+docker stop goodday-control-plane goodday-worker     # data tetap tersimpan
+docker start goodday-control-plane goodday-worker    # nyalakan lagi
+kind delete cluster --name goodday                   # cluster dan data terhapus
 ```
 
 Contoh perintah pemeriksaan:
@@ -407,27 +418,27 @@ curl -i -X POST http://localhost:8080/items \
   -d '{"name":"contoh","description":"dari curl"}'
 ```
 
-## Script Check Connectivity Database
+## Script Health Check
 
-`scripts/healthcheck.sh` mengecek status semua container di `docker-compose.yml` dan memanggil `GET /health`. Jalankan setelah stack Docker Compose menyala.
+`scripts/healthcheck.sh` mengecek node, Deployment, Pod, dan Service Kubernetes, lalu memanggil `GET /health`. Jalankan setelah aplikasi berjalan di cluster Kind.
 
 ```bash
-./scripts/healthcheck.sh                      # default: http://localhost
-./scripts/healthcheck.sh http://ALAMAT_SERVER # alamat lain
-echo $?                                       # 0 = sehat, 1 = ada yang gagal
+./scripts/healthcheck.sh                             # default: http://localhost:8080
+echo $?                                              # 0 = sehat, 1 = ada yang gagal
+./scripts/healthcheck.sh http://ALAMAT_SERVER:8080   # alamat lain
 ```
 
 Tiap pengecekan menampilkan `PASS` atau `FAIL`, lalu hasil akhirnya di baris `RESULT`. Untuk mencoba kondisi gagal:
 
 ```bash
-docker compose stop app
-./scripts/healthcheck.sh; echo $?             # RESULT: FAIL, lalu 1
-docker compose start app
+kubectl scale deployment/goodday-app --replicas=0
+./scripts/healthcheck.sh; echo $?                    # RESULT: FAIL, lalu 1
+kubectl scale deployment/goodday-app --replicas=2
 ```
 
 ## Design Decision
 
-- **Konfigurasi dari environment variable.** Password tidak ditulis di kode, dan file `.env` serta `k8s/secret.yaml` tidak masuk Git.
+- **Konfigurasi dari environment variable.** Password tidak ditulis di kode aplikasi, tetapi dibaca dari `.env` (Compose) atau Kubernetes Secret.
 - **Aplikasi menunggu database.** Compose memakai healthcheck MySQL dan `depends_on`, sedangkan Kubernetes memakai startup dan readiness probe.
 - **Probe ke `/health`.** Endpoint ini juga mengecek database, jadi trafik hanya dikirim ke pod yang benar-benar siap.
 - **Kind untuk cluster lokal.** Kind berjalan di atas Docker, dan konfigurasi cluster-nya tersimpan di repo.
@@ -460,7 +471,7 @@ konfigurasi aktual dapat berubah mengikuti environment.
 
 | Gejala                       | Solusi                                                                                                 |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `port is already allocated`  | Matikan program lain yang memakai port 80, 8081, atau 8080                                             |
+| `port is already allocated`  | Matikan program lain yang memakai port 80 atau 8080                                                    |
 | `/health` menghasilkan `500` | Database belum siap. Tunggu, lalu cek `docker compose logs mysql` atau `kubectl logs deployment/mysql` |
 | Tabel `items` tidak ada      | `init.sql` hanya dijalankan saat volume database masih kosong                                          |
-| Pod `ErrImageNeverPull`      | Ulangi `kind load docker-image goodday-app:local --name goodday`                                       |
+| Pod `ErrImageNeverPull`      | Ulangi `kind load docker-image goodday-fpm:local goodday-app:local --name goodday` |

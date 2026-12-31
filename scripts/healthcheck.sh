@@ -1,6 +1,5 @@
-
 #!/usr/bin/env bash
-set -uo pipefail
+set -euo pipefail
 
 # ==========================================================
 # GOODDAY HEALTHCHECK - KIND / KUBERNETES
@@ -171,7 +170,7 @@ if kubectl get service "$SERVICE" \
 
     endpoints=$(kubectl get endpoints "$SERVICE" \
         -n "$NAMESPACE" \
-        -o jsonpath='{.subsets[*].addresses[*].ip}' 2>/dev/null)
+        -o jsonpath='{.subsets[*].addresses[*].ip}' 2>/dev/null) || endpoints=""
 
     if [[ -n "$endpoints" ]]; then
         pass "Service ${SERVICE} memiliki endpoint: ${endpoints}"

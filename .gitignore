@@ -13,6 +13,7 @@ mutasi.sql
 .env
 .env.*
 !.env.example
+!.env.mysql.example
 k8s/secret.yaml
 
 # Generated backup
