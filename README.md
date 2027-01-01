@@ -5,6 +5,36 @@ transaksi, integrasi perbankan, dan notifikasi transaksi.
 
 ## Overview Project
 
+<table width="100%" border=0>
+    <tr>
+        <td align="center" colspan=2>~~ Home Page User Preview ~~</td>
+    </tr>
+    <tr align="center">
+        <td>
+             <br>
+                <img width="90%" alt="screen shot 2017-08-07 at 12 18 15 pm" src="https://github.com/23fajar23/GoodDay/docs_github/images/ov_user2.png" style="border-radius:10px">
+            </br>
+        </td>
+        <td>
+            <br>
+                <img width="90%" alt="screen shot 2017-08-07 at 12 18 15 pm" src="https://github.com/23fajar23/GoodDay/docs_github/images/ov_user3.png" style="border-radius:10px">
+            </br>
+        </td>
+    </tr>
+    <tr>
+        <td align="center" colspan=2>~~ Admin Home Preview ~~</td>
+    </tr>
+    <tr align="center">
+        <td colspan=2>
+            <br>
+                <img width="90%" alt="screen shot 2017-08-07 at 12 18 15 pm" src="https://github.com/23fajar23/GoodDay/docs_github/images/ov_admin.png" style="border-radius:10px">
+            </br>
+        </td>
+    </tr>
+</table>
+
+<br> </br>
+
 GoodDay dikembangkan sebagai aplikasi E-Statement dengan beberapa alur
 utama: pengelolaan data bank, pengambilan data transaksi dari Internet
 Banking, penyimpanan transaksi, serta pengiriman notifikasi melalui
@@ -122,16 +152,16 @@ container aplikasi terpisah pada `docker ps` di host.
 
 ## Technology Stack
 
-| Komponen                | Teknologi                              |
-| ----------------------- | -------------------------------------- |
-| Backend                 | Laravel 8                              |
-| Runtime                 | PHP 8.0 (PHP-FPM)                      |
-| Database                | MySQL 8.0                              |
-| Web Server              | Nginx                                  |
-| Database Management     | phpMyAdmin (Apache)                    |
-| Containerization        | Docker dan Docker Compose              |
-| Container Orchestration | Kubernetes (Kind)                      |
-| Database Storage        | Docker Volume / Kubernetes PVC         |
+| Komponen                | Teknologi                      |
+| ----------------------- | ------------------------------ |
+| Backend                 | Laravel 8                      |
+| Runtime                 | PHP 8.0 (PHP-FPM)              |
+| Database                | MySQL 8.0                      |
+| Web Server              | Nginx                          |
+| Database Management     | phpMyAdmin (Apache)            |
+| Containerization        | Docker dan Docker Compose      |
+| Container Orchestration | Kubernetes (Kind)              |
+| Database Storage        | Docker Volume / Kubernetes PVC |
 
 ### Application Runtime Specifications
 
@@ -474,4 +504,4 @@ konfigurasi aktual dapat berubah mengikuti environment.
 | `port is already allocated`  | Matikan program lain yang memakai port 80 atau 8080                                                    |
 | `/health` menghasilkan `500` | Database belum siap. Tunggu, lalu cek `docker compose logs mysql` atau `kubectl logs deployment/mysql` |
 | Tabel `items` tidak ada      | `init.sql` hanya dijalankan saat volume database masih kosong                                          |
-| Pod `ErrImageNeverPull`      | Ulangi `kind load docker-image goodday-fpm:local goodday-app:local --name goodday` |
+| Pod `ErrImageNeverPull`      | Ulangi `kind load docker-image goodday-fpm:local goodday-app:local --name goodday`                     |
