@@ -12,12 +12,12 @@ transaksi, integrasi perbankan, dan notifikasi transaksi.
     <tr align="center">
         <td>
              <br>
-                <img width="90%" alt="screen shot 2017-08-07 at 12 18 15 pm" src="https://github.com/23fajar23/GoodDay/docs_github/images/ov_user2.png" style="border-radius:10px">
+                <img width="90%" alt="screen shot 2017-08-07 at 12 18 15 pm" src="./docs_github/images/ov_user2.png" style="border-radius:10px">
             </br>
         </td>
         <td>
             <br>
-                <img width="90%" alt="screen shot 2017-08-07 at 12 18 15 pm" src="https://github.com/23fajar23/GoodDay/docs_github/images/ov_user3.png" style="border-radius:10px">
+                <img width="90%" alt="screen shot 2017-08-07 at 12 18 15 pm" src="./docs_github/images/ov_user3.png" style="border-radius:10px">
             </br>
         </td>
     </tr>
@@ -27,7 +27,7 @@ transaksi, integrasi perbankan, dan notifikasi transaksi.
     <tr align="center">
         <td colspan=2>
             <br>
-                <img width="90%" alt="screen shot 2017-08-07 at 12 18 15 pm" src="https://github.com/23fajar23/GoodDay/docs_github/images/ov_admin.png" style="border-radius:10px">
+                <img width="90%" alt="screen shot 2017-08-07 at 12 18 15 pm" src="./docs_github/images/ov_admin.png" style="border-radius:10px">
             </br>
         </td>
     </tr>
